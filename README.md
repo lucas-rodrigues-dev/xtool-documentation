@@ -93,8 +93,9 @@ Com o xTool instalado, o uso no dia a dia é simples.
     ```
 2.  Execute os comandos do xTool diretamente:
     * `./xtool list-devices` - Para ver os aparelhos conectados.
+    * `./xtool install` - Para instalar o arquivo IPA no dispositivo apple conectado
     * `./xtool run` - Para compilar e executar seu projeto Xcode no dispositivo.
-    * `./xtool build`
+    * `./xtool launch` - Para rodar o aplicativo compilado no dispositivo conectado (Necesśario instalar o arquivo IPA primeiro)
     * `./xtool test`
     * `./xtool --help` - Para ver todas as opções.
 
