@@ -1,113 +1,273 @@
-# Guia Completo: Instalando o xTool (Instalação Nativa) no Fedora
+# xTool no Fedora Linux: instalação, configuração e troubleshooting
 
-## 1. Objetivo
+Este guia reúne o processo de instalação e configuração do xTool no Fedora Linux, além de soluções para problemas encontrados durante meus testes com a ferramenta, principalmente na preparação do ambiente, na comunicação com dispositivos iOS e na extração do Xcode.
 
-Este guia descreve o processo completo para instalar e configurar o ambiente de desenvolvimento **xTool** de forma **nativa** em um sistema Fedora Linux (ou similar). O método aqui apresentado inclui correções e soluções para problemas cruciais de dependências, permissões e uso de memória que não são abordados na documentação oficial.
+A ideia é facilitar a utilização do xTool por quem deseja explorar o desenvolvimento iOS no Linux, sem precisar utilizar uma máquina virtual com macOS.
 
-## 2. O que é o xTool?
+> **Nota:** Esta é uma documentação independente, baseada em experiências práticas e complementada por referências oficiais. O xTool foi desenvolvido e é mantido pela comunidade do projeto [xtool-org/xtool](https://github.com/xtool-org/xtool). Não sou autor da ferramenta.
 
-O xTool é uma ferramenta de linha de comando (CLI) não oficial projetada para atuar como uma ponte, permitindo que desenvolvedores possam compilar, testar e depurar aplicativos para iOS diretamente em ambientes de desenvolvimento Linux. Essencialmente, ele recria partes do fluxo de trabalho de desenvolvimento do Xcode para plataformas que não são da Apple, comunicando-se com o SDK oficial do Xcode e com dispositivos físicos conectados via USB.
+## 1. O que é o xTool?
 
-## 3. Requisitos
+O xTool é uma ferramenta open source de linha de comando que permite compilar, assinar e instalar aplicações iOS em ambientes como Linux, Windows (via WSL) e macOS. No Linux, seu fluxo de desenvolvimento utiliza o Swift Package Manager (SwiftPM) e um SDK preparado a partir do Xcode.
 
-* **Hardware:**
-    * RAM: 16 GB no mínimo (32 GB recomendado).
-    * Espaço em Disco: 60 GB de espaço livre.
-    * Um iPhone ou iPad físico e um cabo USB de boa qualidade.
-* **Software/Contas:**
-    * Um Apple ID de desenvolvedor.
-    * O arquivo `.xip` do Xcode baixado da página oficial: [developer.apple.com/download/all/](https://developer.apple.com/download/all/).
+Ele não substitui todos os recursos do Xcode. A compatibilidade com projetos, frameworks e funcionalidades específicas depende da versão utilizada.
 
----
+## 2. Requisitos
 
-## Passo a Passo da Instalação Nativa
+- Fedora Linux instalado nativamente.
+- 16 GB de RAM como recomendação inicial (32 GB oferecem maior margem durante a extração do SDK).
+- Pelo menos 60 GB de espaço livre como referência inicial; a necessidade real varia conforme a versão do Xcode.
+- Swift em versão compatível com a release do xTool.
+- iPhone ou iPad físico e cabo USB com suporte à transferência de dados, para testar no dispositivo.
+- Conta Apple e arquivo Xcode `.xip` obtido no portal oficial da Apple.
 
-### Etapa A: Preparando o Ambiente e as Dependências
+Os valores de memória e armazenamento são referências práticas, não requisitos mínimos oficiais. Consulte a [documentação de instalação](https://xtool.sh/documentation/xtool/installation-linux/) para verificar a combinação compatível de Swift, Xcode e xTool.
 
-**1. Instale as Ferramentas Essenciais via Terminal:**
-Instale o `git` para baixar o projeto e as utilidades `usbmuxd` e `libimobiledevice` para a comunicação com dispositivos Apple.
+### Ambiente de testes
+
+O ambiente utilizado como base para este guia foi o Fedora Linux. As versões exatas do ambiente original ainda não estão registradas nesta documentação. Para identificar seu próprio ambiente e facilitar a reprodução de problemas, execute:
+
 ```bash
-sudo dnf install git usbmuxd libimobiledevice-utils
+cat /etc/os-release
+uname -m
+swift --version
+free -h
+df -h
 ```
 
-**2. Instale a Linguagem Swift (Passo CRÍTICO):**
-O xTool é escrito em Swift e depende de uma instalação funcional no seu sistema.
-* Siga as instruções oficiais de instalação para a sua distribuição no site do Swift: **[https://www.swift.org/install/linux](https://www.swift.org/install/linux)**
-* Após a instalação, verifique se o comando está acessível. Abra um **novo terminal** e digite:
-    ```bash
-    swift --version
-    ```
-* Se o comando não for encontrado, você precisará adicionar o diretório de instalação do Swift ao `PATH` do seu sistema (editando seu arquivo `~/.bashrc` ou `~/.zshrc`).
+As instruções atualizadas conforme o projeto oficial não foram integralmente retestadas no ambiente original.
 
-**3. Verifique a Conexão com o Dispositivo iOS:**
-Este passo confirma que sua máquina consegue se comunicar com seu iPhone/iPad.
-* Conecte seu dispositivo ao computador via USB.
-* Desbloqueie o aparelho e toque em "Confiar" na mensagem que aparecerá na tela.
-* No terminal, execute o comando:
-    ```bash
-    ideviceinfo
-    ```
-* Se informações como `DeviceName` e `SerialNumber` aparecerem, a conexão USB está funcionando perfeitamente.
+## 3. Preparação do ambiente
 
----
+### 3.1. Dependências
 
-### Etapa B: Instalação e Configuração do xTool
+Instale as ferramentas necessárias para o download da CLI e a comunicação com dispositivos Apple:
 
-**1. Clone o Repositório do xTool:**
-Este comando baixa o código-fonte da ferramenta para a sua máquina.
 ```bash
-git clone [https://github.com/xtool-org/xtool.git](https://github.com/xtool-org/xtool.git)
-cd xtool
+sudo dnf install git curl usbmuxd libimobiledevice-utils
 ```
 
-**2. O Passo Mais Importante: A Extração do Xcode (`xtool setup`)**
-Esta é a etapa onde a maioria dos erros de "falta de espaço" acontece, pois o processo tenta usar a memória RAM como disco temporário. Vamos forçá-lo a usar o seu disco rígido, que tem mais espaço.
+### 3.2. Swift
 
-* **Primeiro, crie uma pasta temporária no seu disco:**
-    ```bash
-    mkdir ~/temp_xcode_extraction
-    ```
-* **Em seguida, execute o `xtool setup` usando a variável `TMPDIR`:**
-    ```bash
-    TMPDIR=~/temp_xcode_extraction ./xtool setup
-    ```
-    * **Nota:** Se o comando `xtool setup` exigir privilégios de administrador por algum motivo, use a flag `-E` para preservar a variável: `sudo -E TMPDIR=~/temp_xcode_extraction ./xtool setup`
+Siga as instruções de instalação para sua distribuição em [swift.org/install/linux](https://www.swift.org/install/linux).
 
-* Siga as instruções na tela. O `xTool` pedirá seu **Apple ID** e, em seguida, o **caminho completo** para o arquivo `.xip` do Xcode que você baixou.
+Abra um novo terminal e confirme se o Swift está disponível:
 
-**3. Limpeza (Opcional):**
-Após a instalação ser concluída com sucesso, você pode remover a pasta temporária para economizar espaço.
 ```bash
-rm -rf ~/temp_xcode_extraction
+swift --version
+command -v swift
 ```
 
----
+Se o comando não for encontrado, confira a instalação e a configuração da variável `PATH` no arquivo de configuração do seu shell, como `~/.bashrc` ou `~/.zshrc`.
 
-### Etapa C: Utilização Diária
+### 3.3. Comunicação com o iPhone ou iPad
 
-Com o xTool instalado, o uso no dia a dia é simples.
+Conecte o dispositivo via USB, desbloqueie a tela e autorize a conexão ao computador quando solicitado.
 
-1.  Abra um terminal e navegue até a pasta onde você clonou o projeto:
-    ```bash
-    cd ~/xtool
-    ```
-2.  Execute os comandos do xTool diretamente:
-    * `./xtool list-devices` - Para ver os aparelhos conectados.
-    * `./xtool install` - Para instalar o arquivo IPA no dispositivo apple conectado
-    * `./xtool run` - Para compilar e executar seu projeto Xcode no dispositivo.
-    * `./xtool launch` - Para rodar o aplicativo compilado no dispositivo conectado (Necesśario instalar o arquivo IPA primeiro)
-    * `./xtool test`
-    * `./xtool --help` - Para ver todas as opções.
+```bash
+ideviceinfo
+```
 
----
+Se o comando retornar as informações do aparelho, a comunicação básica com o dispositivo está funcionando.
 
-### Apêndice: Solução de Problemas Comuns
+## 4. Instalação nativa do xTool
 
-* **Problema:** A extração do Xcode falha ou o `xtool` trava, mesmo com o truque do `TMPDIR`.
-* **Causa Provável:** O seu arquivo `.xip` do Xcode foi corrompido durante o download.
-* **Diagnóstico:** Tente descompactá-lo manualmente com `unzip Xcode_16.3.xip`. Se você receber um erro como `End-of-central-directory signature not found`, o arquivo está definitivamente corrompido.
-* **Solução:** Baixe o arquivo `.xip` novamente, de preferência usando um método mais robusto como o `wget`:
-    ```bash
-    # Obtenha o link direto do site da Apple (inicie o download no navegador e copie o link da aba de downloads)
-    wget -c "URL_LONGA_E_AUTENTICADA_AQUI"
-    ```
+O fluxo de instalação atualmente documentado pelo projeto utiliza um AppImage. Não é necessário utilizar Docker ou uma máquina virtual, nem clonar o código-fonte apenas para executar a ferramenta.
+
+Confira a arquitetura do sistema:
+
+```bash
+uname -m
+```
+
+Acesse as [releases oficiais do xTool](https://github.com/xtool-org/xtool/releases) e selecione o AppImage correspondente à arquitetura e à versão desejada. Para instalar a release mais recente no diretório de executáveis do seu usuário:
+
+```bash
+mkdir -p "$HOME/.local/bin"
+
+curl -fL "https://github.com/xtool-org/xtool/releases/latest/download/xtool-$(uname -m).AppImage" \
+  -o "$HOME/.local/bin/xtool"
+
+chmod +x "$HOME/.local/bin/xtool"
+```
+
+Verifique a instalação:
+
+```bash
+xtool --help
+```
+
+Caso o terminal não encontre o comando, adicione o diretório ao `PATH`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Para tornar a alteração permanente, adicione essa linha ao arquivo de configuração do seu shell.
+
+Se preferir consultar o código-fonte, ele pode ser obtido pelo repositório oficial:
+
+```bash
+git clone https://github.com/xtool-org/xtool.git
+```
+
+Clonar o repositório não instala a CLI automaticamente.
+
+## 5. Configuração do SDK e autenticação
+
+Baixe a versão compatível do Xcode pelo [Apple Developer Downloads](https://developer.apple.com/download/all/). O arquivo `.xip` será utilizado pelo xTool na preparação do SDK.
+
+### 5.1. Evitando problemas de armazenamento temporário
+
+Durante meus testes no Fedora, encontrei problemas de espaço durante a extração do Xcode. Dependendo da configuração do Linux, o diretório `/tmp` pode estar montado em um sistema de arquivos temporário em memória (tmpfs), cuja capacidade é limitada.
+
+Antes de iniciar o setup, verifique o armazenamento:
+
+```bash
+findmnt -T /tmp
+findmnt -T "$HOME"
+df -h /tmp "$HOME"
+free -h
+```
+
+Se o diretório pessoal estiver em um sistema de arquivos com espaço suficiente, crie uma pasta temporária nele e direcione a extração para essa pasta:
+
+```bash
+mkdir -p "$HOME/temp_xcode_extraction"
+chmod 700 "$HOME/temp_xcode_extraction"
+
+TMPDIR="$HOME/temp_xcode_extraction" xtool setup
+```
+
+Se você estiver utilizando um executável local, substitua `xtool setup` por `./xtool setup`.
+
+O uso de `TMPDIR` foi a alternativa encontrada durante os testes para contornar limitações do armazenamento temporário. Ele não garante a resolução de todos os erros de extração, especialmente em versões diferentes da ferramenta.
+
+### 5.2. Autenticação e extração
+
+Siga as instruções exibidas pela CLI. Dependendo da versão do xTool, a autenticação pode ocorrer por chave da API do App Store Connect (para membros do Apple Developer Program) ou por conta Apple e autenticação de dois fatores, utilizando APIs privadas.
+
+Informe o caminho do arquivo `.xip` baixado anteriormente e aguarde a conclusão do processamento.
+
+Evite executar o setup como root, pois o SDK e as configurações devem ficar associados ao seu usuário. Nunca publique credenciais, chaves de API ou links autenticados em issues ou commits.
+
+### 5.3. Validação
+
+Após o setup, confira o SDK e os dispositivos disponíveis:
+
+```bash
+swift sdk list
+xtool devices
+```
+
+O SDK Darwin deve aparecer na listagem. Se o dispositivo conectado for reconhecido, prossiga para o fluxo de desenvolvimento.
+
+Depois de validar a instalação, a pasta temporária criada para a extração pode ser removida, desde que não contenha arquivos necessários.
+
+## 6. Utilização diária
+
+Os comandos abaixo correspondem à interface documentada pelo projeto oficial. Consulte o help da versão que você instalou, pois os subcomandos podem mudar entre releases.
+
+| Comando | Finalidade |
+| --- | --- |
+| `xtool --help` | Consultar os comandos disponíveis |
+| `xtool devices` | Listar dispositivos conectados |
+| `xtool new` | Criar um projeto SwiftPM para o xTool |
+| `xtool dev` | Compilar e executar um projeto compatível |
+| `xtool install` | Instalar um arquivo IPA no dispositivo |
+| `xtool launch` | Iniciar um aplicativo instalado |
+| `xtool uninstall` | Remover um aplicativo instalado |
+
+Para consultar os argumentos de um comando:
+
+```bash
+xtool help install
+xtool help dev
+```
+
+Em versões que exigem o Modo Desenvolvedor no iOS, siga as [instruções da Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
+
+Para criar e executar uma primeira aplicação, consulte o [tutorial oficial](https://xtool.sh/documentation/xtool/).
+
+## 7. Troubleshooting
+
+### Dispositivo iOS não reconhecido
+
+Confira se o dispositivo está desbloqueado, se a conexão foi autorizada e se o cabo suporta transferência de dados.
+
+```bash
+idevice_id -l
+idevicepair validate
+systemctl status usbmuxd
+```
+
+Se necessário, desconecte e reconecte o dispositivo. Caso haja falha no serviço, consulte os logs:
+
+```bash
+journalctl -u usbmuxd -n 50 --no-pager
+```
+
+### Falha na extração do Xcode
+
+Verifique o espaço disponível, a memória, o local usado para arquivos temporários e a compatibilidade das versões:
+
+```bash
+df -h /tmp "$HOME"
+free -h
+ls -lh ~/Downloads/*.xip
+```
+
+Se o download estiver incompleto ou houver falha na leitura do arquivo, obtenha uma nova cópia pelo portal oficial da Apple. Um arquivo XIP não é um ZIP convencional; portanto, uma falha no comando `unzip` não comprova corrupção.
+
+### AppImage não executa
+
+Confira as permissões do binário. Se o erro mencionar FUSE ou `libfuse.so.2`, verifique os pacotes disponíveis na sua versão do Fedora:
+
+```bash
+sudo dnf install fuse fuse-libs
+```
+
+Consulte também o [guia de troubleshooting do AppImage](https://github.com/AppImage/AppImageKit/wiki/FUSE).
+
+### SDK ausente ou erro de compilação
+
+Confira se a preparação do SDK terminou corretamente e se as versões do Swift, xTool e Xcode são compatíveis:
+
+```bash
+swift --version
+swift sdk list
+xtool --help
+```
+
+Caso o problema persista, consulte as [issues do xTool](https://github.com/xtool-org/xtool/issues) antes de reinstalar ou remover arquivos do SDK.
+
+## 8. Outras distribuições Linux
+
+O foco deste guia é o Fedora. Parte do procedimento pode ser adaptada para outras distribuições, principalmente a instalação das dependências.
+
+| Distribuição | Exemplo de instalação das dependências |
+| --- | --- |
+| Fedora | `sudo dnf install git curl usbmuxd libimobiledevice-utils` |
+| Debian, Ubuntu e Linux Mint | `sudo apt install git curl usbmuxd libimobiledevice-utils` |
+
+A disponibilidade de pacotes, bibliotecas, versões do Swift e permissões USB pode variar. Essas adaptações são referências, não uma confirmação de que o procedimento completo foi testado em cada distribuição.
+
+## 9. Contribuições
+
+Encontrou algum erro, conseguiu reproduzir o procedimento em outra distribuição ou identificou uma solução diferente? Fique à vontade para abrir uma issue ou enviar um pull request neste repositório.
+
+Ao relatar um problema, inclua a distribuição, a versão do xTool, a versão do Swift e do Xcode e a mensagem de erro, removendo qualquer dado pessoal ou credencial.
+
+## 10. Referências e créditos
+
+- [xTool — repositório oficial](https://github.com/xtool-org/xtool)
+- [xTool — documentação oficial](https://xtool.sh/documentation/xtool/)
+- [xTool — releases](https://github.com/xtool-org/xtool/releases)
+- [Swift — instalação no Linux](https://www.swift.org/install/linux)
+- [Apple Developer Downloads](https://developer.apple.com/download/all/)
+- [libimobiledevice](https://libimobiledevice.org/)
+- [Fedora Packages](https://packages.fedoraproject.org/)
+
+**Autor deste guia:** [Lucas Rodrigues Mendes](https://github.com/lucas-rodrigues-dev).
+
+Os créditos pelo desenvolvimento do xTool pertencem aos mantenedores e contribuidores do projeto original.
